@@ -1,6 +1,7 @@
 /* port_video.c — the SDL3 window/renderer. The game renders into an 8bpp
  * indexed buffer (screenBits); presenting expands it through the Apple
- * 16-color palette into a streaming texture, letterboxed to the window.
+ * 16-color palette into a streaming texture. Integer upscaling preserves
+ * the one-pixel checkerboard in the bowl.
  */
 
 #include <SDL3/SDL.h>
@@ -20,6 +21,16 @@ static int           panelTexW[2], panelTexH[2];
 static uint32_t      panelTexVer[2];
 static uint32_t     *panelRGBA;
 static size_t        panelRGBACap;
+
+/* SDL clamps integer scaling to at least 1x. On a smaller display, fit
+ * the entire game instead of cropping the scoreboards and touch targets. */
+static SDL_RendererLogicalPresentation presentationMode (int w, int h)
+{
+	int ow, oh;
+	if (SDL_GetRenderOutputSize(ren, &ow, &oh) && ow >= w && oh >= h)
+		return SDL_LOGICAL_PRESENTATION_INTEGER_SCALE;
+	return SDL_LOGICAL_PRESENTATION_LETTERBOX;
+}
 
 int PortVideoOpen (int w, int h, int startFullscreen)
 {
@@ -55,7 +66,7 @@ int PortVideoOpen (int w, int h, int startFullscreen)
 	 * from the wall clock, so a blocking present just consumes idle budget */
 	if (!SDL_SetRenderVSync(ren, SDL_RENDERER_VSYNC_ADAPTIVE))
 		SDL_SetRenderVSync(ren, 1);
-	SDL_SetRenderLogicalPresentation(ren, w, h, SDL_LOGICAL_PRESENTATION_LETTERBOX);
+	SDL_SetRenderLogicalPresentation(ren, w, h, presentationMode(w, h));
 	tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ABGR8888,
 	                        SDL_TEXTUREACCESS_STREAMING, w, h);
 	SDL_SetTextureScaleMode(tex, SDL_SCALEMODE_NEAREST);
@@ -142,6 +153,9 @@ void PortVideoPresent (const uint8_t *pix, int w, int h)
 	int ow = 0, oh = 0;
 	if (!ren || !tex)
 		return;
+	SDL_RendererLogicalPresentation current, mode = presentationMode(texW, texH);
+	if (!SDL_GetRenderLogicalPresentation(ren, NULL, NULL, &current) || current != mode)
+		SDL_SetRenderLogicalPresentation(ren, texW, texH, mode);
 	if (w > texW) w = texW;
 	if (h > texH) h = texH;
 	for (long i = 0; i < (long)w * h; i++)
@@ -175,7 +189,7 @@ void PortVideoPresent (const uint8_t *pix, int w, int h)
 				SDL_DestroySurface(shot);
 			}
 		}
-		SDL_SetRenderLogicalPresentation(ren, texW, texH, SDL_LOGICAL_PRESENTATION_LETTERBOX);
+		SDL_SetRenderLogicalPresentation(ren, texW, texH, mode);
 	}
 	SDL_RenderPresent(ren);
 }

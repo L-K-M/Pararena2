@@ -107,3 +107,8 @@ SDL3 built with the `dummy` video driver; a frame-dump hook writes the 8bpp
 screen buffer as PNG every N ticks. CPU-vs-CPU games (both personas AI) drive
 the full loop with zero input. Visual inspection of dumped frames + sound-event
 log checks compositing, physics, scoring, goal recoloring.
+
+Run `python3 tools/check_scaling.py` from `port/` after building the SDL executable.
+It checks game pixels and borders in software-rendered windows, including odd
+sizes. The picture enlarges by whole pixels. Below 640×480 it scales down to
+keep the entire playfield and touch controls visible.
