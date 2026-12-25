@@ -163,3 +163,13 @@ if(NOT ANDROID)
         COMMAND ${CMAKE_COMMAND} -E copy_if_different
                 "${ASSET_PACK}" "$<TARGET_FILE_DIR:pararena2>/pararena2.dat")
 endif()
+
+# Windows: copy SDL3.dll next to the executable. Without this the .exe cannot
+# find the DLL at runtime — SDL3 is built under _deps/sdl3-build/ while the game
+# lands in build/Release/ — and the process exits with code 127. Linux and
+# macOS locate the shared library through the build rpath instead.
+if(WIN32 AND NOT ANDROID AND TARGET SDL3-shared)
+    add_custom_command(TARGET pararena2 POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                "$<TARGET_FILE:SDL3-shared>" "$<TARGET_FILE_DIR:pararena2>")
+endif()
