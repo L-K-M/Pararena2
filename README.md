@@ -14,5 +14,7 @@ original game code in `Sources/` verbatim over a small Toolbox shim and
 uses the original art/sound/physics data extracted from
 `Pararena.project.r`. See [`port/README.md`](port/README.md) to build and
 play, or download the latest port builds from [GitHub Releases](https://github.com/L-K-M/Pararena2/releases/latest).
+Linux has a `.deb` for Debian and Ubuntu, an `.rpm` for Fedora and openSUSE, a
+Flatpak and a tarball.
 [`MODERNIZATION.md`](MODERNIZATION.md) records the engineering
 evaluation behind the port.

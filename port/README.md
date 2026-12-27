@@ -30,6 +30,20 @@ The asset pack (`assets/pararena2.dat`) is committed; it can be
 regenerated any time from the original `Pararena.project.r` /
 `Para Sounds.bin` with `python3 tools/build_assets.py`.
 
+### Linux packages
+
+`cpack` in the build directory makes the `.deb`; `scripts/build-rpm.sh` and
+`scripts/build-flatpak.sh` repack it:
+
+```sh
+cmake -S port -B port/build -DCMAKE_BUILD_TYPE=Release -DSDL_SHARED=OFF -DSDL_STATIC=ON \
+      -DPARARENA_VERSION=1.2.3
+cmake --build port/build
+(cd port/build && cpack -B ../../dist)
+scripts/build-rpm.sh dist/pararena2_1.2.3_amd64.deb
+scripts/build-flatpak.sh dist/pararena2_1.2.3_amd64.deb
+```
+
 ### Android
 
 An Android app target lives in `android/` (SDL's `SDLActivity` loading the game

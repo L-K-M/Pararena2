@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Pararena 2
+GenericName=Arena sports game
+Comment=Score goals on a hoverboard in the 1992 Macintosh game
+Exec=pararena2
+Icon=com.softdorothy.pararena2
+Terminal=false
+Categories=Game;SportsGame;
+Keywords=hoverboard;arena;ball;multiplayer;gamepad;
