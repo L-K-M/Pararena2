@@ -187,6 +187,7 @@ if(UNIX AND NOT APPLE AND NOT ANDROID)
         com.softdorothy.pararena2.metainfo.xml @ONLY)
     # The game looks for its asset pack next to the real executable, so the
     # command on the PATH is a link.
+    file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/link")
     file(CREATE_LINK ../lib/pararena2/pararena2
         "${CMAKE_CURRENT_BINARY_DIR}/link/pararena2" SYMBOLIC)
     install(TARGETS pararena2 DESTINATION lib/pararena2)
