@@ -31,6 +31,7 @@ on:
       - "scripts/build-rpm.sh"
       - "scripts/test-rpm.sh"
       - "scripts/build-flatpak.sh"
+      - "scripts/test-flatpak.sh"
   workflow_dispatch:
 
 permissions:
@@ -199,11 +200,12 @@ jobs:
       - name: Build the Flatpak
         run: |
           sudo apt-get update
-          sudo apt-get install -y flatpak flatpak-builder elfutils
+          sudo apt-get install -y flatpak flatpak-builder elfutils xvfb xauth xdotool dbus
           # Ubuntu 24.04 denies the unprivileged user namespaces bubblewrap
           # (flatpak's sandbox helper) builds in.
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           scripts/build-flatpak.sh dist/pararena2_*_amd64.deb
+          scripts/test-flatpak.sh dist/*.flatpak com.softdorothy.pararena2
 
       - uses: actions/upload-artifact@v4
         with:
