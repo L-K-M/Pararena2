@@ -1,13 +1,15 @@
 # CD: package self-contained builds for every supported target.
 #
-# - every push to master (and manual runs) uploads the packages as workflow
-#   artifacts — a rolling "does it still ship?" check
+# - every push to main (and manual runs) uploads the packages as workflow
+#   artifacts — a rolling "does it still ship?" check; so does a pull request
+#   that touches the packaging
 # - pushing a tag like v1.0 additionally publishes a GitHub Release with the
 #   packages attached
 #
 # SDL3 is linked statically (it dlopens X11/Wayland/audio at runtime, so the
 # Linux binary stays portable across distros), and the asset pack travels
-# next to the binary — each archive is a complete, runnable game.
+# next to the binary — each archive is a complete, runnable game. Linux also
+# gets a .deb (CPack), and an .rpm and a Flatpak made from it.
 #
 # Targets not in the matrix: Linux arm64 (ubuntu-24.04-arm) and Windows arm64
 # (windows-11-arm) runners are free for public repos only — add matrix
@@ -17,8 +19,18 @@ name: release
 
 on:
   push:
-    branches: ["master"]
+    branches: ["main"]
     tags: ["v*"]
+  pull_request:
+    paths:
+      - ".github/workflows/release.yml"
+      - "port/CMakeLists.txt"
+      - "port/linux/**"
+      - "rpm/**"
+      - "flatpak/**"
+      - "scripts/build-rpm.sh"
+      - "scripts/test-rpm.sh"
+      - "scripts/build-flatpak.sh"
   workflow_dispatch:
 
 permissions:
@@ -32,8 +44,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          # The oldest runner: the packages then also run on older systems.
           - name: linux-x86_64
-            os: ubuntu-latest
+            os: ubuntu-22.04
           - name: macos-universal
             os: macos-latest
             osx_archs: "arm64;x86_64"
@@ -63,6 +76,9 @@ jobs:
             EXTRA+=(-DCMAKE_OSX_ARCHITECTURES="${{ matrix.osx_archs }}"
                     -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0)
           fi
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            EXTRA+=(-DPARARENA_VERSION="${GITHUB_REF_NAME#v}")
+          fi
           cmake -S port -B port/build \
                 -DCMAKE_BUILD_TYPE=Release \
                 -DSDL_SHARED=OFF -DSDL_STATIC=ON \
@@ -84,6 +100,32 @@ jobs:
       - name: Smoke test (headless CPU vs CPU)
         shell: bash
         run: ./${{ steps.bin.outputs.path }} --headless --cpu-demo --frames 900 --fast 8
+
+      - name: Build the .deb and the .rpm
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get install -y rpm
+          (cd port/build && cpack -B "$GITHUB_WORKSPACE/dist")
+          scripts/build-rpm.sh dist/pararena2_*_amd64.deb dist
+
+      # SDL's libraries for the window and the sound are recommended, not
+      # required, so the containers run the game without either.
+      - name: Install the packages and play a headless game
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get install -y ./dist/pararena2_*_amd64.deb
+          (cd / && pararena2 --headless --cpu-demo --frames 900 --fast 8)
+          scripts/test-rpm.sh dist/pararena2-*.x86_64.rpm \
+            pararena2 --headless --cpu-demo --frames 900 --fast 8
+
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'Linux'
+        with:
+          name: linux-packages
+          path: |
+            dist/*.deb
+            dist/*.rpm
+          if-no-files-found: error
 
       - name: Package
         id: pack
@@ -142,6 +184,33 @@ jobs:
           path: ${{ steps.pack.outputs.file }}
           if-no-files-found: error
 
+  flatpak:
+    name: package flatpak
+    needs: package
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: linux-packages
+          path: dist
+
+      - name: Build the Flatpak
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y flatpak flatpak-builder elfutils
+          # Ubuntu 24.04 denies the unprivileged user namespaces bubblewrap
+          # (flatpak's sandbox helper) builds in.
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          scripts/build-flatpak.sh dist/pararena2_*_amd64.deb
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-flatpak
+          path: dist/*.flatpak
+          if-no-files-found: error
+
   android:
     name: package android
     runs-on: ubuntu-latest
@@ -154,7 +223,7 @@ jobs:
           java-version: '17'
 
       - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
 
       - name: Install NDK, platform, build-tools, cmake
         run: |
@@ -187,7 +256,7 @@ jobs:
 
   release:
     name: publish GitHub release
-    needs: [package, android]
+    needs: [package, flatpak, android]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     steps:
@@ -210,5 +279,8 @@ jobs:
             - **Right-click** (or Control-click) Pararena2.app → **Open** → **Open**, or
             - `xattr -dr com.apple.quarantine /path/to/Pararena2.app`
 
-            Linux and Windows downloads contain a self-contained `pararena2` binary with
-            its asset pack alongside — unpack and run.
+            ### Linux
+
+            Install the `.deb` on Debian and Ubuntu, the `.rpm` on Fedora and openSUSE, or
+            the `.flatpak` anywhere. The `.tar.gz` runs without installing, like the Windows
+            `.zip`: both hold the `pararena2` binary with its asset pack.

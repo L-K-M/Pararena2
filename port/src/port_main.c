@@ -105,6 +105,10 @@ int main (int argc, char **argv)
 	fullscreen = 1;
 #endif
 
+	/* Wayland desktops find the window's icon by this identifier, which is the
+	 * name of the .desktop file */
+	SDL_SetAppMetadata("Pararena 2", PARARENA_VERSION, "com.softdorothy.pararena2");
+
 	if (shimHeadless)
 	{
 		SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
