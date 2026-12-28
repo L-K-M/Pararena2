@@ -4,6 +4,7 @@ on:
   push:
     branches: ["**"]
   pull_request:
+  workflow_dispatch:
 
 jobs:
   linux:
@@ -28,6 +29,9 @@ jobs:
           ./build/pararena2 --headless --four-demo 3 --frames 1200 --fast 8
 
   macos:
+    # GitHub has few Mac machines. Only releases and runs started by hand use
+    # them: gh workflow run build.yml --ref <branch>
+    if: github.event_name == 'workflow_dispatch'
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
